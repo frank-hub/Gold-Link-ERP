@@ -1,0 +1,6 @@
+{
+  "name": "Goldlink Fiber Solutions ERP",
+  "description": "Centralised Enterprise Resource Planning dashboard for Gold Link Networks covering HR, Invoicing, Inventory, POS, CRM, and Marketing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
