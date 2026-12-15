@@ -1,166 +1,20 @@
-# Gold Link ERP
+<div align="center">
+<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
+</div>
 
-Internal ERP for Gold Link Networks (Nairobi). A Django REST API with a React single-page frontend.
+# Run and deploy your AI Studio app
 
-| Module | Backend | Frontend | Status |
-|---|---|---|---|
-| Accounts and sign-in | `apps.accounts` | login, forgot/set password | Live |
-| HR and Attendance | `apps.hr` | HR & Attendance, My Profile | Live |
-| Inventory | `apps.inventory` | Inventory screen | API ready, screen not yet wired |
-| Invoicing | `apps.invoicing` | Invoicing screen | API ready, screen not yet wired |
-| POS, CRM, Marketing, Admin screen, Dashboard | not started | sample data | Planned |
+This contains everything you need to run your app locally.
 
-## Stack
+View your app in AI Studio: https://ai.studio/apps/6f68f2e5-5e6f-44f7-be42-494c5c24bc37
 
-- **Backend:** Django 6.1, Django REST Framework, SimpleJWT (with token blacklist), drf-spectacular, django-cors-headers, PostgreSQL. Python 3.12.
-- **Frontend:** Vite, React 19, TypeScript, Tailwind CSS 4. Dev server on port 3000. No router.
+## Run Locally
 
-## Project layout
+**Prerequisites:**  Node.js
 
-```
-backend/
-  config/            settings, root urls
-  apps/
-    accounts/        users, JWT auth, password reset and invites
-    hr/              employees, attendance, leave
-    inventory/       categories, products, stock movements
-    invoicing/       customers, invoices, payments
-frontend/
-  src/
-    lib/             api client, auth, per-module API calls
-    hooks/           data hooks (useHrData, useMyProfile)
-    components/      views and modals
-    context/         AuthContext
-```
 
-## Running it locally
-
-### Backend
-
-```bash
-python -m venv venv
-source venv/Scripts/activate        # Git Bash on Windows; on Linux/macOS: source venv/bin/activate
-pip install django djangorestframework djangorestframework-simplejwt drf-spectacular django-cors-headers psycopg2-binary
-python manage.py migrate
-python manage.py seed_hr            # departments, job roles, leave types
-python manage.py seed_inventory     # categories and sample products
-python manage.py seed_invoicing     # dummy customers (until the CRM exists)
-python manage.py createsuperuser
-python manage.py runserver
-```
-
-Required settings:
-
-```python
-INSTALLED_APPS += [
-    "rest_framework", "rest_framework_simplejwt",
-    "rest_framework_simplejwt.token_blacklist",   # logout needs this; a startup check errors without it
-    "corsheaders", "drf_spectacular",
-    "apps.accounts", "apps.hr", "apps.inventory", "apps.invoicing",
-]
-AUTH_USER_MODEL = "accounts.User"
-FRONTEND_URL = "http://localhost:3000"             # used in invite and reset emails
-# Django 6.1: use MAILERS, not EMAIL_BACKEND
-MAILERS = {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}
-```
-
-Root `config/urls.py`:
-
-```python
-path("api/v1/", include("apps.accounts.urls")),
-path("api/v1/hr/", include("apps.hr.urls")),
-path("api/v1/inventory/", include("apps.inventory.urls")),
-path("api/v1/invoicing/", include("apps.invoicing.urls")),
-```
-
-Note that accounts is mounted at `api/v1/`, not `api/v1/accounts/`, because the frontend calls `/api/v1/auth/login/`.
-
-Each app's label is lowercase (`hr`, `inventory`, `invoicing`, `accounts`). A capitalised label breaks migrations.
-
-### Frontend
-
-```bash
-cd frontend
-cp .env.example .env        # VITE_API_URL=http://127.0.0.1:8000/api/v1
-npm install
-npm run dev                 # http://localhost:3000
-```
-
-Add `http://localhost:3000` to `CORS_ALLOWED_ORIGINS` on the backend.
-
-## Roles
-
-`SUPER_ADMIN`, `MANAGEMENT`, `HR`, `FINANCE`, `INVENTORY`, `SALES`, `MARKETING`. Management is read-only wherever it has access.
-
-| Area | Can change | Can view |
-|---|---|---|
-| HR and attendance | HR, Admin | Management (read-only) |
-| Leave approval | HR, Admin (HR's own leave: Admin only; Admin may self-approve) | Management |
-| System role changes | Admin | |
-| Inventory | Inventory Officer, Admin | Management, Finance, Sales |
-| Invoices | Finance, Sales (own only), Admin | Management |
-| Cancel an invoice | Admin | |
-
-## How accounts work
-
-- Own JWT auth. The access token lives in memory, the refresh token in `localStorage`, with rotation and a single-flight refresh. Logout blacklists the refresh token.
-- No default passwords. Registering an employee sends an invite link to set a password.
-- Login and password-reset requests are rate limited per email and per IP.
-
-## HR rules
-
-- Only HR or Admin record attendance. Check-ins after 08:30 are marked Late. Times display in Africa/Nairobi.
-- Leave can be submitted by the employee or by HR/Admin for anyone. Working days (Mon-Fri) are counted by the server.
-- Annual leave deducts from a 21-day balance when approved. Sick (14) and Compassionate (5) are tracked but not deducted.
-- Staff IDs are `GLN-###`, derived from the employee's primary key.
-- An employee with attendance, leave or recorded actions cannot be deleted. Set them to Terminated instead, which blocks login and keeps the records.
-
-## Inventory rules
-
-- Stock changes only through movements: Stock-In, Adjustment, Sale, Return. `Product.stock` always equals the sum of its movements, and stock can never go negative.
-- Adjustments require a reason. Prices and details are edited separately from stock.
-- Products have a per-product `vat_exempt` flag.
-
-## Invoicing rules
-
-- Lifecycle: **Draft**, then **Issued**, then paid down by payments, or **Cancelled**. Drafts can be edited and deleted. Issued invoices are final.
-- Issuing assigns a gap-free number (`INV-2026-0001`), takes the current product prices and deducts stock. Drafts show as `DRAFT-<id>`.
-- Displayed status: Draft, Unpaid, Partially Paid, Paid, Overdue (past due date with a balance), Cancelled.
-- The server calculates all totals: subtotal, flat KES discount, then 16% VAT on taxable lines only. The discount is spread across lines proportionally.
-- Payments are cash only for now. A Sales Rep must sign off each payment with their own staff number, and the server rejects a missing or mismatched one. M-Pesa is planned: add it to `Payment.Method` and `PAYMENT_METHODS` in `apps/invoicing/services.py`.
-- Sales Reps see only invoices they created.
-- Only an Admin can cancel, with a reason, and not once a payment exists. Cancelling returns the stock.
-- Customers are dummy records until the CRM module exists.
-
-## API
-
-Interactive docs come from drf-spectacular (Swagger).
-
-**Auth**: `POST auth/login/`, `auth/refresh/`, `auth/logout/`, `auth/password-reset/`, `auth/password-reset/confirm/`, `auth/change-password/`, `GET auth/me/`, and `users/` (admin only).
-
-**HR** (`/api/v1/hr/`): `employees/` (plus `me/`, `{id}/change-role/`), `departments/`, `job-roles/`, `attendance/check-in/`, `attendance/check-out/`, `attendance/report/`, `leave-types/`, `leave-requests/` (plus `{id}/approve/`, `{id}/reject/`), `leave-balances/?year=`, `dashboard/`.
-
-**Inventory** (`/api/v1/inventory/`): `categories/`, `products/` (filters `search`, `category`, `low=1`, plus `{id}/stock-in/`, `{id}/adjust/`), `movements/?product=`, `dashboard/`.
-
-**Invoicing** (`/api/v1/invoicing/`): `customers/`, `invoices/` (filter `status=draft|unpaid|partial|paid|overdue|cancelled`, plus `{id}/issue/`, `{id}/payments/`, `{id}/cancel/`, `{id}/send-email/`), `dashboard/`.
-
-## Code conventions
-
-- Business rules live in each app's `services.py`. Views call services, and a `ServiceErrorMixin` turns Django `ValidationError` and `PermissionDenied` into 400 and 403 responses.
-- Frontend: `lib/*.ts` holds API calls, hooks load data, and a Workspace component wires them to a pure presentation View.
-- Money is `Decimal` on the server. The frontend displays what the server returns and never recalculates totals.
-
-## Roadmap
-
-1. Wire the Inventory and Invoicing screens to the API.
-2. POS selling through the same stock service.
-3. M-Pesa payments.
-4. CRM replacing the dummy customers.
-5. Admin screen as a real user-accounts page.
-6. Real data on the Management dashboard.
-7. Audit log, attendance reports UI, production email and SMTP, deployment.
-
-## Security notes
-
-- Never commit `.env` files, real passwords or tokens. Blur credentials in screenshots.
-- Change any test password that has appeared in a screenshot or chat.
+1. Install dependencies:
+   `npm install`
+2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
+3. Run the app:
+   `npm run dev`
