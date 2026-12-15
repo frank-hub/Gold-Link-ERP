@@ -313,3 +313,72 @@ export function canAccessModule(role: UserRole, moduleId: ModuleId): boolean {
 export function getAccessibleModules(role: UserRole): ModuleId[] {
   return ROLE_MODULE_ACCESS[role];
 }
+
+export function inferRoleFromEmployee(employee: Employee): UserRole {
+  const title = employee.roleTitle.toLowerCase();
+  if (title.includes('finance')) return 'Finance Officer';
+  if (title.includes('hr')) return 'HR Officer';
+  if (title.includes('inventory')) return 'Inventory Officer';
+  if (title.includes('marketing')) return 'Marketing Officer';
+  if (title.includes('sales') || title.includes('account')) return 'Sales Representative';
+  return 'Management';
+}
+
+export interface LoginValidationResult {
+  ok: boolean;
+  error?: string;
+  user?: {
+    name: string;
+    email: string;
+    role: UserRole;
+    department: string;
+  };
+}
+
+export function authenticateErpUser(
+  emailInput: string,
+  passwordInput: string,
+  selectedRole: UserRole,
+  employees: Employee[]
+): LoginValidationResult {
+  const email = emailInput.trim().toLowerCase();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, error: 'Enter a valid Goldlink work email address.' };
+  }
+  if (!passwordInput || passwordInput.length < 6) {
+    return { ok: false, error: 'Password must be at least 6 characters.' };
+  }
+
+  const matchedEmployee = employees.find(
+    (emp) => emp.email.trim().toLowerCase() === email
+  );
+
+  if (matchedEmployee) {
+    return {
+      ok: true,
+      user: {
+        name: matchedEmployee.name,
+        email: matchedEmployee.email,
+        role: selectedRole,
+        department: matchedEmployee.department,
+      },
+    };
+  }
+
+  const localPart = email.split('@')[0] || 'Staff';
+  const displayName = localPart
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+
+  return {
+    ok: true,
+    user: {
+      name: displayName || 'Goldlink Staff',
+      email,
+      role: selectedRole,
+      department: 'Operations',
+    },
+  };
+}

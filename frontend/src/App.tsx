@@ -2,10 +2,8 @@ import { useEffect, useState } from 'react';
 import { Menu, ShoppingCart, RotateCcw } from 'lucide-react';
 import type {
   Customer,
-  Employee,
   ErpState,
   LeadStage,
-  LeaveDecisionStatus,
   LineItem,
   MarketingCampaign,
   ModuleId,
@@ -16,22 +14,25 @@ import type {
 } from './types/erp';
 import { INITIAL_ERP_STATE } from './data/seedData';
 import {
-  applyLeaveDecision,
   applyPosCheckout,
   calculateLineTotals,
   canAccessModule,
   computeDashboardMetrics,
   recordInvoicePayment,
 } from './utils/erpLogic';
+import { useAuth } from './context/AuthContext';
+import { fetchPendingLeaveCount } from './lib/hr';
 import { Sidebar } from './components/Sidebar';
 import { DashboardView } from './components/DashboardView';
 import { PosView } from './components/PosView';
 import { InventoryView } from './components/InventoryView';
 import { InvoicingView } from './components/InvoicingView';
-import { HrView } from './components/HrView';
+import { HrWorkspace } from './components/HrWorkspace';
+import { MyProfilePanel } from './components/MyProfilePanel';
 import { CrmView } from './components/CrmView';
 import { MarketingView } from './components/MarketingView';
 import { AdminView } from './components/AdminView';
+import { AuthScreens, isResetLink } from './components/AuthScreens';
 
 const STORAGE_KEY = 'goldlink_erp_state_v1';
 
@@ -68,6 +69,10 @@ const MODULE_META: Record<ModuleId, { title: string; subtitle: string }> = {
     title: 'Roles & Integrations',
     subtitle: 'Role-based access permissions and external service integrations',
   },
+  profile: {
+    title: 'My Profile & Leave',
+    subtitle: 'Your staff record, leave balances, and leave requests',
+  },
 };
 
 function loadInitialState(): ErpState {
@@ -85,10 +90,14 @@ function loadInitialState(): ErpState {
 }
 
 export default function App() {
+  // Who is signed in now comes from the server (see context/AuthContext.tsx)
+  const { user: currentUser, status: authStatus, signOut } = useAuth();
   const [erpState, setErpState] = useState<ErpState>(loadInitialState);
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
-  const [activeRole, setActiveRole] = useState<UserRole>('Super Administrator');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // The role is whatever the server says it is. Only read after sign-in; the fallback is never used.
+  const activeRole: UserRole = currentUser?.role ?? 'Sales Representative';
 
   useEffect(() => {
     try {
@@ -98,11 +107,37 @@ export default function App() {
     }
   }, [erpState]);
 
-  const handleRoleChange = (nextRole: UserRole) => {
-    setActiveRole(nextRole);
-    if (!canAccessModule(nextRole, activeModule)) {
+  // The sidebar's HR badge shows the real number of leave requests waiting for approval
+  const [pendingLeaves, setPendingLeaves] = useState(0);
+  useEffect(() => {
+    if (!currentUser || !canAccessModule(currentUser.role, 'hr')) {
+      setPendingLeaves(0);
+      return;
+    }
+    let cancelled = false;
+    fetchPendingLeaveCount()
+      .then((count) => {
+        if (!cancelled) setPendingLeaves(count);
+      })
+      .catch(() => undefined); // the badge is a nicety; the HR screen reports real errors itself
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser]);
+
+  // Start at the dashboard after signing in/out, and never sit on a module the role cannot open
+  useEffect(() => {
+    if (!currentUser) {
+      setActiveModule('dashboard');
+      setMobileMenuOpen(false);
+    } else if (!canAccessModule(currentUser.role, activeModule)) {
       setActiveModule('dashboard');
     }
+  }, [currentUser, activeModule]);
+
+  const handleSignOut = () => {
+    setMobileMenuOpen(false);
+    void signOut();
   };
 
   const handleResetDemoData = () => {
@@ -128,7 +163,7 @@ export default function App() {
       erpState.products,
       {
         ...input,
-        cashier: activeRole === 'Sales Representative' ? 'Brian Otieno' : activeRole,
+        cashier: currentUser?.name ?? activeRole,
         timestamp: nowStr,
       },
       erpState.posTransactions.length
@@ -194,7 +229,7 @@ export default function App() {
             type,
             quantityChange: delta,
             reference,
-            performedBy: activeRole,
+            performedBy: currentUser?.name ?? activeRole,
             timestamp: nowStr,
           },
           ...prev.stockMovements,
@@ -254,89 +289,6 @@ export default function App() {
       invoices: prev.invoices.map((inv) =>
         inv.id === invoiceId ? { ...inv, emailSent: true } : inv
       ),
-    }));
-  };
-
-  const handleToggleAttendance = (employeeId: string) => {
-    const timeStr = new Date().toTimeString().slice(0, 5);
-    setErpState((prev) => ({
-      ...prev,
-      employees: prev.employees.map((emp) => {
-        if (emp.id !== employeeId || emp.attendanceStatus === 'On Leave') return emp;
-        const nextStatus =
-          emp.attendanceStatus === 'Checked In' ? 'Checked Out' : 'Checked In';
-        return {
-          ...emp,
-          attendanceStatus: nextStatus,
-          checkInTime: nextStatus === 'Checked In' ? timeStr : emp.checkInTime,
-        };
-      }),
-    }));
-  };
-
-  const handleAddEmployee = (
-    emp: Omit<Employee, 'id' | 'attendanceStatus' | 'checkInTime'>
-  ) => {
-    setErpState((prev) => ({
-      ...prev,
-      employees: [
-        ...prev.employees,
-        {
-          ...emp,
-          id: `emp-${Date.now()}`,
-          attendanceStatus: 'Checked In',
-          checkInTime: new Date().toTimeString().slice(0, 5),
-        },
-      ],
-    }));
-  };
-
-  const handleLeaveDecision = (
-    requestId: string,
-    decision: Exclude<LeaveDecisionStatus, 'Pending'>
-  ) => {
-    setErpState((prev) => {
-      const updated = applyLeaveDecision(
-        prev.leaveRequests,
-        prev.employees,
-        requestId,
-        decision
-      );
-      return {
-        ...prev,
-        leaveRequests: updated.requests,
-        employees: updated.employees,
-      };
-    });
-  };
-
-  const handleSubmitLeave = (req: {
-    employeeId: string;
-    leaveType: 'Annual' | 'Sick' | 'Compassionate';
-    startDate: string;
-    endDate: string;
-    days: number;
-    reason: string;
-  }) => {
-    const emp = erpState.employees.find((e) => e.id === req.employeeId);
-    if (!emp) return;
-    setErpState((prev) => ({
-      ...prev,
-      leaveRequests: [
-        {
-          id: `lv-${Date.now()}`,
-          employeeId: emp.id,
-          employeeName: emp.name,
-          department: emp.department,
-          leaveType: req.leaveType,
-          startDate: req.startDate,
-          endDate: req.endDate,
-          days: req.days,
-          reason: req.reason,
-          status: 'Pending',
-        },
-        ...prev.leaveRequests,
-      ],
     }));
   };
 
@@ -404,15 +356,36 @@ export default function App() {
   const metrics = computeDashboardMetrics(erpState);
   const currentMeta = MODULE_META[activeModule];
 
+  // An emailed set/reset-password link is always shown first, even if someone is signed in
+  if (isResetLink()) {
+    return <AuthScreens />;
+  }
+
+  if (authStatus === 'loading') {
+    return (
+      <div
+        role="status"
+        className="min-h-screen flex items-center justify-center bg-[#F5F7FA] text-sm text-slate-500"
+      >
+        Loading your workspace…
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return <AuthScreens />;
+  }
+
   return (
     <div className="min-h-screen flex bg-[#F5F7FA] text-[#0F233A]">
       <Sidebar
+        currentUser={currentUser}
         activeModule={activeModule}
         activeRole={activeRole}
         onSelectModule={setActiveModule}
-        onChangeRole={handleRoleChange}
+        onSignOut={handleSignOut}
         lowStockCount={metrics.lowStockProductsCount}
-        pendingLeavesCount={metrics.pendingLeavesCount}
+        pendingLeavesCount={pendingLeaves}
         overdueInvoicesCount={metrics.overdueInvoicesCount}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
@@ -515,15 +488,10 @@ export default function App() {
             )}
 
             {activeModule === 'hr' && (
-              <HrView
-                employees={erpState.employees}
-                leaveRequests={erpState.leaveRequests}
-                onToggleAttendance={handleToggleAttendance}
-                onAddEmployee={handleAddEmployee}
-                onLeaveDecision={handleLeaveDecision}
-                onSubmitLeave={handleSubmitLeave}
-              />
+              <HrWorkspace user={currentUser} onPendingLeavesChange={setPendingLeaves} />
             )}
+
+            {activeModule === 'profile' && <MyProfilePanel user={currentUser} />}
 
             {activeModule === 'crm' && (
               <CrmView
@@ -543,7 +511,8 @@ export default function App() {
             )}
 
             {activeModule === 'admin' && (
-              <AdminView activeRole={activeRole} onSelectRole={handleRoleChange} />
+              // The role can no longer be switched from here: it now comes from the signed-in account.
+              <AdminView activeRole={activeRole} onSelectRole={() => undefined} />
             )}
           </div>
         </main>

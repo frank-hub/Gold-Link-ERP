@@ -17,6 +17,16 @@ export type UserRole =
   | 'Sales Representative'
   | 'Marketing Officer';
 
+export interface AuthUser {
+  id?: number;
+  name: string;
+  email: string;
+  role: UserRole;
+  department: string;
+  employeeId?: number | null;
+  staffId?: string | null;
+}
+
 export type AttendanceStatus = 'Checked In' | 'Checked Out' | 'Absent' | 'On Leave';
 
 export interface Employee {

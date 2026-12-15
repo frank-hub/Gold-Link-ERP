@@ -31,7 +31,13 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   onAddProduct,
   onAdjustStock,
 }) => {
-  const [activeTab, setActiveTab] = useState<'catalog' | 'movements'>('catalog');
+  const [activeTab, setActiveTab] = useState<
+  'catalog' | 'movements' | 'categories'
+>('catalog');
+
+const [categories, setCategories] = useState<string[]>(CATEGORIES);
+const [newCategoryName, setNewCategoryName] = useState('');
+const [categoryError, setCategoryError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [stockFilter, setStockFilter] = useState<'All' | 'Low'>('All');
@@ -84,6 +90,29 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     setNewPrice('');
     setFormError(null);
   };
+  const handleAddCategory = (e: React.FormEvent) => {
+  e.preventDefault();
+
+  const category = newCategoryName.trim();
+
+  if (!category) {
+    setCategoryError('Please enter a category name.');
+    return;
+  }
+
+  const exists = categories.some(
+    (c) => c.toLowerCase() === category.toLowerCase()
+  );
+
+  if (exists) {
+    setCategoryError('This category already exists.');
+    return;
+  }
+
+  setCategories((prev) => [...prev, category]);
+  setNewCategoryName('');
+  setCategoryError(null);
+};
 
   const handleApplyAdjustment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -131,6 +160,19 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             }`}
           >
             Stock Movement Log ({movements.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'categories'}
+            onClick={() => setActiveTab('categories')}
+            className={`px-4 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+              activeTab === 'categories'
+                ? 'bg-white text-[#0F233A] shadow-sm'
+                : 'text-slate-600 hover:text-[#0F233A]'
+            }`}
+          >
+            Add Category ({categories.length})
           </button>
         </div>
 
@@ -272,55 +314,120 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </table>
           </div>
         </div>
-      ) : (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
-                  <th className="py-3 px-4">Timestamp</th>
-                  <th className="py-3 px-4">Product</th>
-                  <th className="py-3 px-4">Movement Type</th>
-                  <th className="py-3 px-4">Reference</th>
-                  <th className="py-3 px-4 text-right">Qty Change</th>
-                  <th className="py-3 px-4">Performed By</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {movements.map((mov) => (
-                  <tr key={mov.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-mono-num text-xs text-slate-500">
-                      {mov.timestamp}
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="font-medium text-[#0F233A]">{mov.productName}</div>
-                      <div className="text-xs font-mono-num text-slate-500">{mov.sku}</div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <StatusTag
-                        label={mov.type}
-                        tone={mov.quantityChange > 0 ? 'success' : 'info'}
-                        showIcon={false}
-                      />
-                    </td>
-                    <td className="py-3 px-4 font-mono-num text-xs text-slate-700">
-                      {mov.reference}
-                    </td>
-                    <td
-                      className={`py-3 px-4 text-right font-mono-num font-semibold ${
-                        mov.quantityChange > 0 ? 'text-[#116B43]' : 'text-[#0F233A]'
-                      }`}
-                    >
-                      {mov.quantityChange > 0 ? `+${mov.quantityChange}` : mov.quantityChange}
-                    </td>
-                    <td className="py-3 px-4 text-xs text-slate-600">{mov.performedBy}</td>
+      ): activeTab === 'movements' ? (
+          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+                    <th className="py-3 px-4">Timestamp</th>
+                    <th className="py-3 px-4">Product</th>
+                    <th className="py-3 px-4">Movement Type</th>
+                    <th className="py-3 px-4">Reference</th>
+                    <th className="py-3 px-4 text-right">Qty Change</th>
+                    <th className="py-3 px-4">Performed By</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {movements.map((mov) => (
+                    <tr key={mov.id} className="hover:bg-slate-50/70">
+                      <td className="py-3 px-4 font-mono-num text-xs text-slate-500">
+                        {mov.timestamp}
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="font-medium text-[#0F233A]">{mov.productName}</div>
+                        <div className="text-xs font-mono-num text-slate-500">{mov.sku}</div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <StatusTag
+                          label={mov.type}
+                          tone={mov.quantityChange > 0 ? 'success' : 'info'}
+                          showIcon={false}
+                        />
+                      </td>
+                      <td className="py-3 px-4 font-mono-num text-xs text-slate-700">
+                        {mov.reference}
+                      </td>
+                      <td className={`py-3 px-4 text-right font-mono-num font-semibold ${
+                        mov.quantityChange > 0 ? 'text-[#116B43]' : 'text-[#0F233A]'
+                      }`}>
+                        {mov.quantityChange > 0 ? `+${mov.quantityChange}` : mov.quantityChange}
+                      </td>
+                      <td className="py-3 px-4 text-xs text-slate-600">
+                        {mov.performedBy}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="bg-white border border-slate-200 rounded-xl p-6">
+            <div className="max-w-xl">
+              <h3 className="text-lg font-display font-bold text-[#0F233A]">
+                Add Equipment Category
+              </h3>
+
+              <p className="text-sm text-slate-500 mt-1 mb-5">
+                Create categories to organise your equipment inventory.
+              </p>
+
+              <form onSubmit={handleAddCategory} className="space-y-4">
+                <div>
+                  <label
+                    htmlFor="new-category"
+                    className="block text-xs font-medium text-slate-700 mb-1"
+                  >
+                    Category Name
+                  </label>
+
+                  <input
+                    id="new-category"
+                    type="text"
+                    required
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    placeholder="e.g. Network Accessories"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+
+                {categoryError && (
+                  <p role="alert" className="text-xs text-[#B91C1C]">
+                    {categoryError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#124273] text-white text-xs font-medium hover:bg-[#0B2B4C]"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Category
+                </button>
+              </form>
+
+              <div className="mt-8">
+                <h4 className="text-sm font-semibold text-[#0F233A] mb-3">
+                  Existing Categories ({categories.length})
+                </h4>
+
+                <div className="flex flex-wrap gap-2">
+                  {categories.map((category) => (
+                    <span
+                      key={category}
+                      className="px-3 py-1.5 rounded-lg bg-slate-100 text-xs font-medium text-slate-700"
+                    >
+                      {category}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
       {/* Register Product Modal */}
       {showAddModal && (

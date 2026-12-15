@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import {
   applyLeaveDecision,
   applyPosCheckout,
+  authenticateErpUser,
   calculateLineTotals,
   canAccessModule,
   computeDashboardMetrics,
   computeInventoryStatus,
+  inferRoleFromEmployee,
   recordInvoicePayment,
 } from './erpLogic';
 import { INITIAL_ERP_STATE } from '../data/seedData';
@@ -167,4 +169,25 @@ test('canAccessModule enforces Proposal Section 4 role boundaries', () => {
   assert.equal(canAccessModule('Sales Representative', 'pos'), true);
   assert.equal(canAccessModule('Sales Representative', 'hr'), false);
   assert.equal(canAccessModule('Marketing Officer', 'marketing'), true);
+});
+
+test('authenticateErpUser validates email and password and resolves staff profile', () => {
+  const invalidEmail = authenticateErpUser('bad-email', 'secret12', 'Management', INITIAL_ERP_STATE.employees);
+  assert.equal(invalidEmail.ok, false);
+
+  const shortPass = authenticateErpUser('admin@goldlinknetworks.co.ke', '123', 'Super Administrator', INITIAL_ERP_STATE.employees);
+  assert.equal(shortPass.ok, false);
+
+  const staffMatch = authenticateErpUser('g.wanjiku@goldlinknetworks.co.ke', 'pass1234', 'Finance Officer', INITIAL_ERP_STATE.employees);
+  assert.equal(staffMatch.ok, true);
+  assert.equal(staffMatch.user?.name, 'Grace Wanjiku');
+  assert.equal(staffMatch.user?.department, 'Finance & Admin');
+});
+
+test('inferRoleFromEmployee maps job titles to RBAC roles', () => {
+  const financeEmp = INITIAL_ERP_STATE.employees.find((e) => e.email.startsWith('g.wanjiku'));
+  const salesEmp = INITIAL_ERP_STATE.employees.find((e) => e.email.startsWith('b.otieno'));
+  assert.ok(financeEmp && salesEmp);
+  assert.equal(inferRoleFromEmployee(financeEmp), 'Finance Officer');
+  assert.equal(inferRoleFromEmployee(salesEmp), 'Sales Representative');
 });

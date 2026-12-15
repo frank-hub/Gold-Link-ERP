@@ -10,6 +10,45 @@ import type {
 import { calculateLineTotals, computeInventoryStatus, formatKes } from '../utils/erpLogic';
 import { StatusTag } from './StatusTag';
 
+const playAddToCartSound = () => {
+  try {
+    const audioContext = new window.AudioContext();
+
+    const oscillator = audioContext.createOscillator();
+    const gainNode = audioContext.createGain();
+
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(880, audioContext.currentTime);
+    oscillator.frequency.exponentialRampToValueAtTime(
+      1320,
+      audioContext.currentTime + 0.08
+    );
+
+    gainNode.gain.setValueAtTime(0.0001, audioContext.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(
+      0.12,
+      audioContext.currentTime + 0.01
+    );
+    gainNode.gain.exponentialRampToValueAtTime(
+      0.0001,
+      audioContext.currentTime + 0.16
+    );
+
+    oscillator.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + 0.16);
+
+    oscillator.onended = () => {
+      void audioContext.close();
+    };
+  } catch (error) {
+    console.warn('Could not play add-to-cart sound:', error);
+  }
+};
+
+
 interface PosViewProps {
   products: Product[];
   customers: Customer[];
@@ -62,30 +101,41 @@ export const PosView: React.FC<PosViewProps> = ({
     }
   };
 
-  const addToCart = (product: Product) => {
-    setCheckoutError(null);
-    if (product.stock <= 0) return;
+const addToCart = (product: Product) => {
+  setCheckoutError(null);
 
-    setCart((prev) => {
-      const existing = prev.find((i) => i.productId === product.id);
-      if (existing) {
-        if (existing.quantity >= product.stock) return prev;
-        return prev.map((i) =>
-          i.productId === product.id ? { ...i, quantity: i.quantity + 1 } : i
-        );
-      }
-      return [
-        ...prev,
-        {
-          productId: product.id,
-          sku: product.sku,
-          name: product.name,
-          quantity: 1,
-          unitPrice: product.unitPrice,
-        },
-      ];
-    });
-  };
+  if (product.stock <= 0) return;
+
+  const existing = cart.find((i) => i.productId === product.id);
+
+  // Don't play a sound if the product has reached its stock limit.
+  if (existing && existing.quantity >= product.stock) return;
+
+  setCart((prev) => {
+    const existingItem = prev.find((i) => i.productId === product.id);
+
+    if (existingItem) {
+      return prev.map((i) =>
+        i.productId === product.id
+          ? { ...i, quantity: i.quantity + 1 }
+          : i
+      );
+    }
+
+    return [
+      ...prev,
+      {
+        productId: product.id,
+        sku: product.sku,
+        name: product.name,
+        quantity: 1,
+        unitPrice: product.unitPrice,
+      },
+    ];
+  });
+
+  playAddToCartSound();
+};
 
   const updateCartQty = (productId: string, delta: number) => {
     const prod = products.find((p) => p.id === productId);
