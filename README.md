@@ -150,6 +150,23 @@ Interactive docs come from drf-spectacular (Swagger).
 - Frontend: `lib/*.ts` holds API calls, hooks load data, and a Workspace component wires them to a pure presentation View.
 - Money is `Decimal` on the server. The frontend displays what the server returns and never recalculates totals.
 
+## Email
+
+Real email goes out through the company mailbox (SMTP). Sending happens in the request, and a mail failure never blocks the action: it is logged and shown in Django admin under **Notifications > Email logs**.
+
+| Email | Sent to | When |
+|---|---|---|
+| Account invite, password reset | the user | new account / "forgot password" |
+| Invoice (PDF attached) | customer | invoice issued with "send email", or the Send email button |
+| Payment receipt | customer | a payment is recorded |
+| Leave decision (with reviewer's note) | employee | leave approved or rejected |
+| Low-stock / out-of-stock alert | Inventory Officers (Admin if none) | stock drops to the reorder level (once per drop) |
+| Overdue reminder | customer | `send_overdue_reminders` command, at most every 7 days per invoice |
+| Overdue summary | Finance (Admin if none) | each run of that command |
+
+Setup (settings, `.env`, test command, daily schedule): see `SETTINGS_SNIPPET.md`.
+Credentials live only in `.env`.
+
 ## Roadmap
 
 1. Wire POS to the live stock service (it still uses sample data).
