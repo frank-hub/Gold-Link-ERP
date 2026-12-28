@@ -6,8 +6,8 @@ Internal ERP for Gold Link Networks (Nairobi). A Django REST API with a React si
 |---|---|---|---|
 | Accounts and sign-in | `apps.accounts` | login, forgot/set password | Live |
 | HR and Attendance | `apps.hr` | HR & Attendance, My Profile | Live |
-| Inventory | `apps.inventory` | Inventory screen | API ready, screen not yet wired |
-| Invoicing | `apps.invoicing` | Invoicing screen | API ready, screen not yet wired |
+| Inventory | `apps.inventory` | Inventory screen | Live |
+| Invoicing | `apps.invoicing` | Invoicing screen | Live |
 | POS, CRM, Marketing, Admin screen, Dashboard | not started | sample data | Planned |
 
 ## Stack
@@ -152,13 +152,12 @@ Interactive docs come from drf-spectacular (Swagger).
 
 ## Roadmap
 
-1. Wire the Inventory and Invoicing screens to the API.
-2. POS selling through the same stock service.
+1. Wire POS to the live stock service (it still uses sample data).
+2. Management dashboard on real data, using the HR, inventory and invoicing dashboard endpoints.
 3. M-Pesa payments.
 4. CRM replacing the dummy customers.
 5. Admin screen as a real user-accounts page.
-6. Real data on the Management dashboard.
-7. Audit log, attendance reports UI, production email and SMTP, deployment.
+6. Audit log, attendance reports UI, production email and SMTP, deployment.
 
 ## Security notes
 

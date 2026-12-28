@@ -23,6 +23,12 @@ urlpatterns = [
     # HR module
     path("api/v1/hr/", include("apps.hr.urls")),
 
+    # Inventory module
+    path("api/v1/inventory/", include("apps.inventory.urls")),
+
+    # Invoicing module
+    path("api/v1/invoicing/", include("apps.invoicing.urls")),
+
     # API documentation
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(

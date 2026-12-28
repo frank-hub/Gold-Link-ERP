@@ -8,25 +8,22 @@ import type {
   MarketingCampaign,
   ModuleId,
   PaymentMethod,
-  Product,
   SalesLead,
   UserRole,
 } from './types/erp';
 import { INITIAL_ERP_STATE } from './data/seedData';
 import {
   applyPosCheckout,
-  calculateLineTotals,
   canAccessModule,
   computeDashboardMetrics,
-  recordInvoicePayment,
 } from './utils/erpLogic';
 import { useAuth } from './context/AuthContext';
 import { fetchPendingLeaveCount } from './lib/hr';
 import { Sidebar } from './components/Sidebar';
 import { DashboardView } from './components/DashboardView';
 import { PosView } from './components/PosView';
-import { InventoryView } from './components/InventoryView';
-import { InvoicingView } from './components/InvoicingView';
+import { InventoryWorkspace } from './components/InventoryWorkspace';
+import { InvoicingWorkspace } from './components/InvoicingWorkspace';
 import { HrWorkspace } from './components/HrWorkspace';
 import { MyProfilePanel } from './components/MyProfilePanel';
 import { CrmView } from './components/CrmView';
@@ -192,104 +189,6 @@ export default function App() {
     }));
 
     return { ok: true, transaction: tx };
-  };
-
-  const handleAddProduct = (prod: Omit<Product, 'id'>) => {
-    const newProd: Product = {
-      ...prod,
-      id: `prod-${Date.now()}`,
-    };
-    setErpState((prev) => ({
-      ...prev,
-      products: [newProd, ...prev.products],
-    }));
-  };
-
-  const handleAdjustStock = (
-    productId: string,
-    delta: number,
-    type: 'Stock-In' | 'Adjustment',
-    reference: string
-  ) => {
-    const nowStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
-    setErpState((prev) => {
-      const target = prev.products.find((p) => p.id === productId);
-      if (!target) return prev;
-      return {
-        ...prev,
-        products: prev.products.map((p) =>
-          p.id === productId ? { ...p, stock: Math.max(0, p.stock + delta) } : p
-        ),
-        stockMovements: [
-          {
-            id: `mov-${Date.now()}`,
-            productId: target.id,
-            productName: target.name,
-            sku: target.sku,
-            type,
-            quantityChange: delta,
-            reference,
-            performedBy: currentUser?.name ?? activeRole,
-            timestamp: nowStr,
-          },
-          ...prev.stockMovements,
-        ],
-      };
-    });
-  };
-
-  const handleCreateInvoice = (input: {
-    customerId: string;
-    items: LineItem[];
-    discount: number;
-    dueDate: string;
-    sendEmail: boolean;
-  }) => {
-    const customer = erpState.customers.find((c) => c.id === input.customerId);
-    if (!customer) return;
-    const totals = calculateLineTotals(input.items, input.discount);
-    const nextNum = `INV-2026-${115 + erpState.invoices.length}`;
-    const today = new Date().toISOString().slice(0, 10);
-
-    setErpState((prev) => ({
-      ...prev,
-      invoices: [
-        {
-          id: `inv-${Date.now()}`,
-          invoiceNumber: nextNum,
-          customerId: customer.id,
-          customerName: customer.name,
-          customerEmail: customer.email,
-          issueDate: today,
-          dueDate: input.dueDate,
-          items: input.items,
-          subtotal: totals.subtotal,
-          discount: totals.discount,
-          tax: totals.tax,
-          total: totals.total,
-          paidAmount: 0,
-          status: 'Unpaid',
-          emailSent: input.sendEmail,
-        },
-        ...prev.invoices,
-      ],
-    }));
-  };
-
-  const handleRecordInvoicePayment = (invoiceId: string, amount: number) => {
-    setErpState((prev) => ({
-      ...prev,
-      invoices: recordInvoicePayment(prev.invoices, invoiceId, amount),
-    }));
-  };
-
-  const handleSendInvoiceEmail = (invoiceId: string) => {
-    setErpState((prev) => ({
-      ...prev,
-      invoices: prev.invoices.map((inv) =>
-        inv.id === invoiceId ? { ...inv, emailSent: true } : inv
-      ),
-    }));
   };
 
   const handleAddCustomer = (
@@ -467,25 +366,9 @@ export default function App() {
               />
             )}
 
-            {activeModule === 'inventory' && (
-              <InventoryView
-                products={erpState.products}
-                movements={erpState.stockMovements}
-                onAddProduct={handleAddProduct}
-                onAdjustStock={handleAdjustStock}
-              />
-            )}
+            {activeModule === 'inventory' && <InventoryWorkspace user={currentUser} />}
 
-            {activeModule === 'invoicing' && (
-              <InvoicingView
-                invoices={erpState.invoices}
-                customers={erpState.customers}
-                products={erpState.products}
-                onCreateInvoice={handleCreateInvoice}
-                onRecordPayment={handleRecordInvoicePayment}
-                onSendEmail={handleSendInvoiceEmail}
-              />
-            )}
+            {activeModule === 'invoicing' && <InvoicingWorkspace user={currentUser} />}
 
             {activeModule === 'hr' && (
               <HrWorkspace user={currentUser} onPendingLeavesChange={setPendingLeaves} />

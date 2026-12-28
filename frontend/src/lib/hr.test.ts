@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { tokenStore } from './api';
 import {
   canManageHr, estimateWorkingDays, fetchLeaveRequests, fetchPendingLeaveCount, formatClock, mapEmployee, mapLeaveRequest,
-  registerEmployee, reviewLeaveRequest, submitLeaveRequest, suggestSystemRole,
+  registerEmployee, reviewLeaveRequest, submitLeaveRequest, suggestSystemRole, updateEmployee, deleteEmployee, changeSystemRole,
   type ApiEmployee, type ApiLeaveRequest,
 } from './hr';
 
@@ -104,4 +104,24 @@ test('calls send what the backend expects', async () => {
   await reviewLeaveRequest(9, 'reject', 'busy');
   assert.equal(calls[3].url, 'hr/leave-requests/9/approve/');
   assert.deepEqual(calls[4].body, { note: 'busy' });
+});
+
+test('employee mapping keeps the ids and names the edit form needs', () => {
+  const e = mapEmployee(emp({ id: 8, first_name: 'Grace', last_name: 'Wanjiku', department: 4, job_role: 9, phone: '0712' }));
+  assert.deepEqual([e.firstName, e.lastName, e.departmentId, e.jobRoleId, e.phone], ['Grace', 'Wanjiku', 4, 9, '0712']);
+});
+
+test('update, role change and delete go to the right endpoints with the right bodies', async () => {
+  mockFetch(() => json(200, {}));
+  await updateEmployee(8, { firstName: 'G', lastName: 'W', phone: '07', departmentId: 2, jobRoleId: 6, status: 'TERMINATED' });
+  assert.equal(calls[0].method, 'PATCH');
+  assert.equal(calls[0].url, 'hr/employees/8/');
+  assert.deepEqual(calls[0].body, { first_name: 'G', last_name: 'W', phone: '07', department: 2, job_role: 6, status: 'TERMINATED' });
+  await changeSystemRole(8, 'MANAGEMENT');
+  assert.equal(calls[1].url, 'hr/employees/8/change-role/');
+  assert.deepEqual(calls[1].body, { system_role: 'MANAGEMENT' });
+  mockFetch(() => new Response(null, { status: 204 }));
+  assert.equal(await deleteEmployee(8), undefined);
+  assert.equal(calls[0].method, 'DELETE');
+  assert.equal(calls[0].url, 'hr/employees/8/');
 });
