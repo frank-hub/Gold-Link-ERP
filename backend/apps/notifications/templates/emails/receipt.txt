@@ -1,0 +1,12 @@
+Dear {{ name }},
+
+We have received your payment for invoice {{ number }}.
+
+Amount: {{ amount }}
+Method: {{ method }}
+Received: {{ paid_on }}
+Balance remaining: {{ balance }}
+{% if settled %}
+This invoice is now paid in full. Thank you!
+{% endif %}
+{{ company_name }}

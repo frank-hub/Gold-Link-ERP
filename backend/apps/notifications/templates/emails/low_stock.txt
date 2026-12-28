@@ -1,0 +1,7 @@
+{% if out %}OUT OF STOCK{% else %}LOW STOCK{% endif %}: {{ product }} ({{ sku }})
+
+Category: {{ category }}
+Now in stock: {{ stock }} {{ unit }}
+Reorder level: {{ min_stock }} {{ unit }}
+
+Please arrange a restock.

@@ -15,7 +15,7 @@ import datetime
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.accounts.services import send_invite_email_safely
@@ -80,6 +80,38 @@ def register_employee(*, by_user, email, first_name, last_name, system_role,
         # Only after the transaction commits, so a rolled-back registration never emails anyone
         transaction.on_commit(lambda: send_invite_email_safely(user))
     return employee
+
+
+@transaction.atomic
+def delete_employee(*, by_user, employee: Employee) -> None:
+    """
+    Remove a staff record AND its login. Meant for mistakes (duplicates, wrong person), so it is refused
+    once the person has any history: attendance, leave, or actions they performed for others.
+    Real leavers should be set to TERMINATED instead, which blocks the login and keeps the records.
+    """
+    require_hr(by_user)
+    user = employee.user
+    if user.pk == by_user.pk:
+        raise ValidationError("You cannot delete your own record.")
+
+    reasons = []
+    if Attendance.objects.filter(employee=employee).exists():
+        reasons.append("attendance records")
+    if LeaveRequest.objects.filter(employee=employee).exists():
+        reasons.append("leave requests")
+    if (
+        Attendance.objects.filter(recorded_by=user).exists()
+        or LeaveRequest.objects.filter(Q(submitted_by=user) | Q(reviewed_by=user)).exists()
+    ):
+        reasons.append("attendance or leave actions they carried out for other staff")
+    if reasons:
+        raise ValidationError(
+            f"{employee.full_name} has {' and '.join(reasons)}, so they cannot be deleted. "
+            "Set their status to Terminated instead: that blocks their login and keeps the records."
+        )
+
+    employee.delete()  # first: Employee.user is PROTECTed
+    user.delete()
 
 
 # ------------------------------------------------------------------ attendance
@@ -166,6 +198,8 @@ def _finish(leave, status, by_user, note):
     leave.reviewed_at = timezone.now()
     leave.review_note = note
     leave.save(update_fields=["status", "reviewed_by", "reviewed_at", "review_note", "updated_at"])
+    from apps.notifications import notify
+    transaction.on_commit(lambda: notify.leave_decision(leave.pk))
     return leave
 
 

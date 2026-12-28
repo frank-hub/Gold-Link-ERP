@@ -1,0 +1,4 @@
+{{ count }} invoice(s) are overdue:
+
+{% for r in rows %}{{ r.number }}  {{ r.customer }}  due {{ r.due }} ({{ r.days }}d)  {{ r.balance }}
+{% endfor %}

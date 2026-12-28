@@ -10,7 +10,6 @@ import logging
 from django.conf import settings
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError
-from django.core.mail import send_mail
 from django.db import transaction
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
@@ -28,29 +27,20 @@ def build_password_link(user) -> str:
     return f"{base}/reset-password?uid={uid}&token={token}"
 
 
-def send_password_email(user, *, invite: bool = False) -> None:
-    """Raises if the email cannot be sent. Use send_password_email_safely where that must not break a request."""
+def send_password_email(user, *, invite: bool = False) -> bool:
+    """Sends the set/reset-password link. Returns False (and logs to EmailLog) if it could not be sent."""
+    from apps.notifications.mailer import send_email
+
     hours = getattr(settings, "PASSWORD_RESET_TIMEOUT", 3 * 24 * 3600) // 3600
-    link = build_password_link(user)
-    name = user.first_name or "there"
-    if invite:
-        subject = "Your Gold Link ERP account"
-        intro = "An account has been created for you on the Gold Link ERP. Set your password to get started:"
-    else:
-        subject = "Reset your Gold Link ERP password"
-        intro = "We received a request to reset your Gold Link ERP password. Choose a new one here:"
-    message = (
-        f"Hello {name},\n\n{intro}\n\n{link}\n\n"
-        f"This link works for {hours} hours and can only be used once. "
-        "If you did not expect this email, you can ignore it.\n\nGold Link Networks"
-    )
-    send_mail(subject, message, getattr(settings, "DEFAULT_FROM_EMAIL", None), [user.email])
+    subject = "Your Gold Link ERP account" if invite else "Reset your Gold Link ERP password"
+    ctx = {"name": user.first_name or "there", "invite": invite, "link": build_password_link(user), "hours": hours}
+    return send_email(kind="invite" if invite else "password_reset", to=[user.email], subject=subject,
+                      template="password", context=ctx)
 
 
 def send_password_email_safely(user, *, invite: bool = False) -> bool:
     try:
-        send_password_email(user, invite=invite)
-        return True
+        return send_password_email(user, invite=invite)
     except Exception:  # SMTP down, bad config...
         logger.exception("Could not send password email to user %s", user.pk)
         return False

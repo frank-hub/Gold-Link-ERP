@@ -1,0 +1,18 @@
+Dear {{ name }},
+
+Please find invoice {{ number }} from {{ company_name }}{% if has_pdf %} attached as a PDF{% endif %}.
+
+{% for i in items %}  {{ i.quantity }} x {{ i.name }} @ {{ i.unit_price }} = {{ i.line_total }}
+{% endfor %}
+Subtotal: {{ subtotal }}
+Discount: {{ discount }}
+VAT (16%): {{ tax }}
+Total: {{ total }}
+Balance due: {{ balance }}
+Due date: {{ due_date }}
+{% if payment_instructions %}
+How to pay:
+{{ payment_instructions }}
+{% endif %}
+Thank you.
+{{ company_name }}

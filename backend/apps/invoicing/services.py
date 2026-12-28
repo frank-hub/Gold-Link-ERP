@@ -17,7 +17,6 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import F, Q
 from django.utils import timezone
@@ -197,24 +196,16 @@ def create_invoice(*, by_user, customer, items, due_date, discount=0, issue=Fals
 
 
 def send_invoice_email(invoice: Invoice) -> bool:
-    """Returns False (never raises) so a mail problem cannot undo a sale."""
+    """Emails the invoice with a PDF attached. Returns False (never raises) so a mail problem cannot undo a sale."""
+    from apps.notifications import notify
+
     if invoice.status != Invoice.Status.SENT or not invoice.customer_email:
         return False
-    lines = "\n".join(f"  {i.quantity} x {i.name} @ KES {i.unit_price:,.2f} = KES {i.line_total:,.2f}"
-                      for i in InvoiceItem.objects.filter(invoice=invoice))
-    body = (
-        f"Dear {invoice.customer_name},\n\nPlease find your invoice {invoice.number} from Gold Link.\n\n{lines}\n\n"
-        f"Subtotal: KES {invoice.subtotal:,.2f}\nDiscount: KES {invoice.discount:,.2f}\n"
-        f"VAT (16%): KES {invoice.tax:,.2f}\nTotal: KES {invoice.total:,.2f}\n"
-        f"Balance due: KES {invoice.balance:,.2f}\nDue date: {invoice.due_date:%d %b %Y}\n\nThank you."
-    )
-    try:
-        send_mail(f"Invoice {invoice.number}", body, None, [invoice.customer_email], fail_silently=False)
-    except Exception:  # noqa: BLE001 - mail is best-effort
-        log.exception("Could not email invoice %s", invoice.number)
+    if not notify.invoice_email(invoice):
         return False
-    Invoice.objects.filter(pk=invoice.pk).update(emailed_at=timezone.now())
-    invoice.emailed_at = timezone.now()
+    now = timezone.now()
+    Invoice.objects.filter(pk=invoice.pk).update(emailed_at=now)
+    invoice.emailed_at = now
     return True
 
 
@@ -253,6 +244,8 @@ def record_payment(*, by_user, invoice_id, amount, signoff_staff_id="", method=P
                                      signed_off_by=signed, note=note.strip())
     invoice.paid_amount += amount
     invoice.save(update_fields=["paid_amount"])
+    from apps.notifications import notify
+    transaction.on_commit(lambda: notify.payment_receipt(payment.pk))
     return payment
 
 

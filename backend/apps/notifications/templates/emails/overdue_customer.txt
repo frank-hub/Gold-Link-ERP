@@ -1,0 +1,12 @@
+Dear {{ name }},
+
+A friendly reminder that invoice {{ number }} (total {{ total }}) was due on {{ due_date }} and is now {{ days }} day(s) overdue.
+
+Balance outstanding: {{ balance }}
+{% if payment_instructions %}
+How to pay:
+{{ payment_instructions }}
+{% endif %}
+If you have already paid, please ignore this message and accept our thanks.
+
+{{ company_name }}

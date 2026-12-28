@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "apps.hr",
     "apps.inventory",
     "apps.invoicing",
+    "apps.notifications",
 ]
 
 MIDDLEWARE = [
@@ -161,8 +162,34 @@ STATIC_URL = "static/"
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
-    },
-}
+EMAIL_MODE = config("EMAIL_MODE", default="console")   
+
+if EMAIL_MODE == "smtp":
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+            "OPTIONS": {
+                "host": config("EMAIL_HOST"),
+                "port": config("EMAIL_PORT", default=587, cast=int),
+                "username": config("EMAIL_HOST_USER"),
+                "password": config("EMAIL_HOST_PASSWORD"),
+                "use_tls": config("EMAIL_USE_TLS", default=True, cast=bool),   # port 587
+                "use_ssl": config("EMAIL_USE_SSL", default=False, cast=bool),  # port 465 (then set TLS False)
+                "timeout": config("EMAIL_TIMEOUT", default=10, cast=int),
+            },
+        }
+    }
+else:
+    MAILERS = {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}
+
+DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="Gold Link ERP <erp@yourcompany.co.ke>")
+EMAIL_REPLY_TO = config("EMAIL_REPLY_TO", default="")
+
+COMPANY_NAME = config("COMPANY_NAME", default="Gold Link Networks")
+COMPANY_ADDRESS = config("COMPANY_ADDRESS", default="")
+COMPANY_PHONE = config("COMPANY_PHONE", default="")
+COMPANY_EMAIL = config("COMPANY_EMAIL", default="")
+PAYMENT_INSTRUCTIONS = config("PAYMENT_INSTRUCTIONS", default="")   
+COMPANY_LOGO_PATH = config("COMPANY_LOGO_PATH", default="https://goldlinknetworks.com/build/assets/logo-WQm7QK-V.png")         # e.g. C:/xampp_new/htdocs/GoldLink-ERP/backend/static/logo.png
+
+

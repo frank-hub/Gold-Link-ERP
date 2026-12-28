@@ -1,0 +1,7 @@
+Hello {{ name }},
+
+Your {{ leave_type }} leave request ({{ start }} to {{ end }}, {{ days }} day(s)) has been {% if approved %}approved{% else %}declined{% endif %}{% if reviewer %} by {{ reviewer }}{% endif %}.
+{% if note %}
+Note: {{ note }}
+{% endif %}
+{{ company_name }}

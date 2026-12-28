@@ -48,6 +48,8 @@ class Invoice(models.Model):
     total = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
     paid_amount = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
     emailed_at = models.DateTimeField(null=True, blank=True)
+    last_reminder_at = models.DateTimeField(null=True, blank=True)
+    reminder_count = models.PositiveSmallIntegerField(default=0)
     cancelled_reason = models.CharField(max_length=255, blank=True)
     cancelled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                                      related_name="invoices_cancelled")

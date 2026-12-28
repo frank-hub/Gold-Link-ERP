@@ -44,12 +44,19 @@ def apply_movement(*, product_id, type, quantity_change, reference, user) -> Sto
             f"Not enough stock for {product.name}: {product.stock} {product.unit} available, "
             f"{abs(quantity_change)} requested."
         )
+    previous = product.stock
     product.stock = new_balance
     product.save(update_fields=["stock"])
-    return StockMovement.objects.create(
+    movement = StockMovement.objects.create(
         product=product, type=type, quantity_change=quantity_change, balance_after=new_balance,
         reference=reference, performed_by=user,
     )
+    # Alert once, on the movement that takes stock down to the reorder level (not on every sale after it).
+    if previous > product.min_stock >= new_balance:
+        from apps.notifications import notify
+        pid = product.pk
+        transaction.on_commit(lambda: notify.stock_alert(pid, previous, new_balance))
+    return movement
 
 
 @transaction.atomic
