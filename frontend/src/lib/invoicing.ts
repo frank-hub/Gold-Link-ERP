@@ -29,6 +29,7 @@ interface ApiItem {
 interface ApiPayment {
   id: number;
   amount: string;
+  tendered: string | null;
   method: string;
   method_label: string;
   received_by_name: string;
@@ -40,6 +41,7 @@ interface ApiPayment {
 interface ApiInvoice {
   id: number;
   number: string;
+  source: 'INVOICE' | 'POS';
   customer: number;
   customer_name: string;
   customer_email: string;
@@ -84,6 +86,8 @@ export interface InvLine {
 export interface InvPayment {
   id: number;
   amount: number;
+  /** Cash handed over at the till (POS only); change = tendered - amount. */
+  tendered: number | null;
   methodLabel: string;
   receivedBy: string;
   signedOffBy: string;
@@ -94,6 +98,7 @@ export interface InvPayment {
 export interface InvInvoice {
   id: number;
   number: string;
+  source: 'INVOICE' | 'POS';
   customerId: number;
   customerName: string;
   customerEmail: string;
@@ -128,6 +133,7 @@ export function mapInvoice(i: ApiInvoice): InvInvoice {
   return {
     id: i.id,
     number: i.number,
+    source: i.source,
     customerId: i.customer,
     customerName: i.customer_name,
     customerEmail: i.customer_email,
@@ -140,7 +146,7 @@ export function mapInvoice(i: ApiInvoice): InvInvoice {
       unitPrice: Number(x.unit_price), vatExempt: x.vat_exempt,
     })),
     payments: i.payments.map((p) => ({
-      id: p.id, amount: Number(p.amount), methodLabel: p.method_label, receivedBy: p.received_by_name,
+      id: p.id, amount: Number(p.amount), tendered: p.tendered == null ? null : Number(p.tendered), methodLabel: p.method_label, receivedBy: p.received_by_name,
       signedOffBy: p.signed_off_by, note: p.note, receivedAt: p.received_at,
     })),
     subtotal: Number(i.subtotal),

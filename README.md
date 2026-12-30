@@ -8,7 +8,8 @@ Internal ERP for Gold Link Networks (Nairobi). A Django REST API with a React si
 | HR and Attendance | `apps.hr` | HR & Attendance, My Profile | Live |
 | Inventory | `apps.inventory` | Inventory screen | Live |
 | Invoicing | `apps.invoicing` | Invoicing screen | Live |
-| POS, CRM, Marketing, Admin screen, Dashboard | not started | sample data | Planned |
+| POS | `apps.invoicing` (till sales) | POS screen | Live |
+| CRM, Marketing, Admin screen, Dashboard | not started | sample data | Planned |
 
 ## Stack
 
@@ -150,6 +151,17 @@ Interactive docs come from drf-spectacular (Swagger).
 - Frontend: `lib/*.ts` holds API calls, hooks load data, and a Workspace component wires them to a pure presentation View.
 - Money is `Decimal` on the server. The frontend displays what the server returns and never recalculates totals.
 
+## POS (till)
+
+A till sale is a normal invoice that is issued and paid in one step (`POST /invoicing/pos/sales/`): it gets an `INV-YYYY-NNNN` number, the server prices the lines and adds VAT, stock leaves through the same stock service, and the cash is recorded. If anything fails (not enough stock, cash short, wrong staff number) nothing is saved and no invoice number is used.
+
+- **Who:** Sales Representative, Finance Officer and Admin can sell; Management reads the history. A Sales Representative signs off each sale with their own staff number (GLN-###).
+- **Customer:** Walk-in Customer by default, or a saved customer. If the customer has an email, the receipt (PDF) is emailed.
+- **Cash:** enter the cash received and the till shows the change. Cash only for now; M-Pesa comes later.
+- **History:** Sales reps see only their own sales. Today by default, or all dates. Receipts reopen and print.
+- **Void:** Admin only, with a reason. Stock returns; refund the customer yourself.
+- Till sales stay out of the normal Invoices list.
+
 ## Email
 
 Real email goes out through the company mailbox (SMTP). Sending happens in the request, and a mail failure never blocks the action: it is logged and shown in Django admin under **Notifications > Email logs**.
@@ -169,12 +181,11 @@ Credentials live only in `.env`.
 
 ## Roadmap
 
-1. Wire POS to the live stock service (it still uses sample data).
-2. Management dashboard on real data, using the HR, inventory and invoicing dashboard endpoints.
-3. M-Pesa payments.
-4. CRM replacing the dummy customers.
-5. Admin screen as a real user-accounts page.
-6. Audit log, attendance reports UI, production email and SMTP, deployment.
+1. Management dashboard on real data, using the HR, inventory and invoicing dashboard endpoints.
+2. M-Pesa payments.
+3. CRM replacing the dummy customers.
+4. Admin screen as a real user-accounts page.
+5. Audit log, attendance reports UI, production email and SMTP, deployment.
 
 ## Security notes
 

@@ -49,7 +49,7 @@ def render_invoice_pdf(invoice) -> bytes:
     for line in (b["company_address"], b["company_phone"], b["company_email"]):
         if line:
             company.append(Paragraph(line, small))
-    head = Table([[company, [Paragraph("INVOICE", title), Paragraph(invoice.display_number, right),
+    head = Table([[company, [Paragraph("RECEIPT" if invoice.source == "POS" else "INVOICE", title), Paragraph(invoice.display_number, right),
                              Paragraph(f"Status: {display_status(invoice)}", ParagraphStyle("st", parent=small, alignment=2))]]],
                  colWidths=[95 * mm, 79 * mm])
     head.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP")]))

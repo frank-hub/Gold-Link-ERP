@@ -28,7 +28,8 @@ class PaymentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Payment
-        fields = ["id", "amount", "method", "method_label", "received_by_name", "signed_off_by", "note", "received_at"]
+        fields = ["id", "amount", "tendered", "method", "method_label", "received_by_name", "signed_off_by", "note",
+                  "received_at"]
 
     def get_received_by_name(self, obj):
         return (obj.received_by.get_full_name() or obj.received_by.email) if obj.received_by else "—"
@@ -50,7 +51,7 @@ class InvoiceSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Invoice
-        fields = ["id", "number", "customer", "customer_name", "customer_email", "created_by_name", "status",
+        fields = ["id", "number", "source", "customer", "customer_name", "customer_email", "created_by_name", "status",
                   "stored_status", "issue_date", "due_date", "subtotal", "discount", "tax", "total", "paid_amount",
                   "balance", "emailed", "emailed_at", "cancelled_reason", "items", "payments",
                   "can_edit", "can_issue", "can_pay", "can_cancel", "created_at"]
@@ -80,7 +81,8 @@ class InvoiceSerializer(serializers.ModelSerializer):
         return obj.status == Invoice.Status.SENT and obj.balance > 0 and self._mine(obj)
 
     def get_can_cancel(self, obj):
-        return obj.status == Invoice.Status.SENT and obj.paid_amount == 0 and services.is_admin(self._user())
+        voidable = obj.paid_amount == 0 or obj.source == Invoice.Source.POS
+        return obj.status == Invoice.Status.SENT and voidable and services.is_admin(self._user())
 
 
 class LineInputSerializer(serializers.Serializer):
@@ -110,3 +112,14 @@ class CancelSerializer(serializers.Serializer):
 
 class IssueSerializer(serializers.Serializer):
     send_email = serializers.BooleanField(required=False, default=False)
+
+
+class PosSaleSerializer(serializers.Serializer):
+    items = LineInputSerializer(many=True, allow_empty=False)
+    discount = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0, required=False, default=0)
+    customer = serializers.PrimaryKeyRelatedField(queryset=Customer.objects.filter(is_walk_in=False), required=False,
+                                                  allow_null=True, default=None)
+    amount_tendered = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0, required=False,
+                                               allow_null=True, default=None)
+    signoff_staff_id = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
+    send_email = serializers.BooleanField(required=False, default=True)

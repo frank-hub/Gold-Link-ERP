@@ -4,16 +4,13 @@ import type {
   Customer,
   ErpState,
   LeadStage,
-  LineItem,
   MarketingCampaign,
   ModuleId,
-  PaymentMethod,
   SalesLead,
   UserRole,
 } from './types/erp';
 import { INITIAL_ERP_STATE } from './data/seedData';
 import {
-  applyPosCheckout,
   canAccessModule,
   computeDashboardMetrics,
 } from './utils/erpLogic';
@@ -21,7 +18,7 @@ import { useAuth } from './context/AuthContext';
 import { fetchPendingLeaveCount } from './lib/hr';
 import { Sidebar } from './components/Sidebar';
 import { DashboardView } from './components/DashboardView';
-import { PosView } from './components/PosView';
+import { PosWorkspace } from './components/PosWorkspace';
 import { InventoryWorkspace } from './components/InventoryWorkspace';
 import { InvoicingWorkspace } from './components/InvoicingWorkspace';
 import { HrWorkspace } from './components/HrWorkspace';
@@ -40,7 +37,7 @@ const MODULE_META: Record<ModuleId, { title: string; subtitle: string }> = {
   },
   pos: {
     title: 'Point of Sale',
-    subtitle: 'Equipment checkout, Safaricom M-Pesa processing, and instant inventory deduction',
+    subtitle: 'Equipment checkout with cash change, printable receipts, and instant inventory deduction',
   },
   invoicing: {
     title: 'Invoicing & Payments',
@@ -144,51 +141,6 @@ export default function App() {
     } catch {
       // Ignore
     }
-  };
-
-  const handlePosCheckout = (input: {
-    items: LineItem[];
-    discount: number;
-    customerId: string;
-    customerName: string;
-    customerPhone: string;
-    paymentMethod: PaymentMethod;
-    sendSmsReceipt: boolean;
-  }) => {
-    const nowStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
-    const result = applyPosCheckout(
-      erpState.products,
-      {
-        ...input,
-        cashier: currentUser?.name ?? activeRole,
-        timestamp: nowStr,
-      },
-      erpState.posTransactions.length
-    );
-
-    if (!result.ok || !result.transaction) {
-      return { ok: false, error: result.error };
-    }
-
-    const tx = result.transaction;
-    setErpState((prev) => ({
-      ...prev,
-      products: result.products,
-      posTransactions: [tx, ...prev.posTransactions],
-      stockMovements: [...(result.movements ?? []), ...prev.stockMovements],
-      customers: prev.customers.map((c) =>
-        c.id === input.customerId
-          ? {
-              ...c,
-              totalSpent: c.totalSpent + tx.total,
-              ordersCount: c.ordersCount + 1,
-              lastInteraction: nowStr.slice(0, 10),
-            }
-          : c
-      ),
-    }));
-
-    return { ok: true, transaction: tx };
   };
 
   const handleAddCustomer = (
@@ -358,12 +310,7 @@ export default function App() {
             )}
 
             {activeModule === 'pos' && (
-              <PosView
-                products={erpState.products}
-                customers={erpState.customers}
-                transactions={erpState.posTransactions}
-                onCheckout={handlePosCheckout}
-              />
+              <PosWorkspace user={currentUser} />
             )}
 
             {activeModule === 'inventory' && <InventoryWorkspace user={currentUser} />}

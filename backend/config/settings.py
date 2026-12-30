@@ -146,7 +146,7 @@ FRONTEND_URL = "http://localhost:3000"
 
 LANGUAGE_CODE = "en-us"
 
-TIME_ZONE = "UTC"
+TIME_ZONE = "Africa/Nairobi"
 
 USE_I18N = True
 

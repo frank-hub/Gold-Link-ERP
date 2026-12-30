@@ -24,7 +24,7 @@ from django.utils import timezone
 from apps.inventory import services as inventory
 from apps.inventory.models import Product, StockMovement
 
-from .models import Invoice, InvoiceItem, InvoiceSequence, Payment
+from .models import Customer, Invoice, InvoiceItem, InvoiceSequence, Payment
 
 User = get_user_model()
 log = logging.getLogger(__name__)
@@ -125,14 +125,15 @@ def _write_items(invoice: Invoice, raw_items):
 
 
 @transaction.atomic
-def save_draft(*, by_user, customer, items, due_date, discount=0, invoice: Invoice | None = None) -> Invoice:
+def save_draft(*, by_user, customer, items, due_date, discount=0, invoice: Invoice | None = None,
+               source=Invoice.Source.INVOICE) -> Invoice:
     require_work(by_user, invoice)
     if invoice is not None and invoice.status != Invoice.Status.DRAFT:
         raise ValidationError("Only draft invoices can be edited. Issued invoices are final.")
     if not customer.is_active:
         raise ValidationError({"customer": "This customer is inactive."})
     if invoice is None:
-        invoice = Invoice(created_by=by_user, due_date=due_date, customer=customer)
+        invoice = Invoice(created_by=by_user, due_date=due_date, customer=customer, source=source)
     invoice.customer, invoice.due_date = customer, due_date
     invoice.customer_name, invoice.customer_email = customer.name, customer.email
     invoice.save()
@@ -227,7 +228,8 @@ def _signoff_for(user, typed: str) -> str:
 
 
 @transaction.atomic
-def record_payment(*, by_user, invoice_id, amount, signoff_staff_id="", method=Payment.Method.CASH, note="") -> Payment:
+def record_payment(*, by_user, invoice_id, amount, signoff_staff_id="", method=Payment.Method.CASH, note="",
+                   tendered=None, notify_customer=True) -> Payment:
     invoice = Invoice.objects.select_for_update().get(pk=invoice_id)
     require_work(by_user, invoice)
     if invoice.status != Invoice.Status.SENT:
@@ -241,12 +243,57 @@ def record_payment(*, by_user, invoice_id, amount, signoff_staff_id="", method=P
         raise ValidationError({"amount": f"That is more than the balance due (KES {invoice.balance:,.2f})."})
     signed = _signoff_for(by_user, signoff_staff_id)
     payment = Payment.objects.create(invoice=invoice, amount=amount, method=method, received_by=by_user,
-                                     signed_off_by=signed, note=note.strip())
+                                     signed_off_by=signed, note=note.strip(), tendered=tendered)
     invoice.paid_amount += amount
     invoice.save(update_fields=["paid_amount"])
-    from apps.notifications import notify
-    transaction.on_commit(lambda: notify.payment_receipt(payment.pk))
+    if notify_customer:
+        from apps.notifications import notify
+        transaction.on_commit(lambda: notify.payment_receipt(payment.pk))
     return payment
+
+
+# ------------------------------------------------------------------------- POS
+def walk_in_customer() -> Customer:
+    customer, _ = Customer.objects.get_or_create(is_walk_in=True, defaults={"name": "Walk-in Customer"})
+    return customer
+
+
+@transaction.atomic
+def _pos_sale(*, by_user, customer, items, discount, tendered, signoff_staff_id) -> Invoice:
+    """Draft -> issue (stock leaves) -> cash payment, all or nothing: any failure rolls the whole sale back."""
+    require_work(by_user)
+    _signoff_for(by_user, signoff_staff_id)  # fail early, before touching stock
+    today = timezone.localdate()
+    draft = save_draft(by_user=by_user, customer=customer, items=items, due_date=today, discount=discount,
+                       source=Invoice.Source.POS)
+    invoice = _issue(by_user=by_user, invoice_id=draft.pk)
+    if invoice.total <= 0:
+        raise ValidationError("A sale must have a total above zero.")
+    tendered = invoice.total if tendered in (None, "") else money(tendered)
+    if tendered < invoice.total:
+        raise ValidationError({"amount_tendered": f"Cash received is less than the total (KES {invoice.total:,.2f})."})
+    record_payment(by_user=by_user, invoice_id=invoice.pk, amount=invoice.total, signoff_staff_id=signoff_staff_id,
+                   note="POS sale", tendered=tendered, notify_customer=False)
+    return Invoice.objects.get(pk=invoice.pk)
+
+
+def create_pos_sale(*, by_user, items, discount=0, customer=None, tendered=None, signoff_staff_id="",
+                    send_email=True) -> Invoice:
+    """A till sale: a normal invoice that is issued and paid in one step. Emailing the receipt is best-effort."""
+    customer = customer or walk_in_customer()
+    if not customer.is_active:
+        raise ValidationError({"customer": "This customer is inactive."})
+    invoice = _pos_sale(by_user=by_user, customer=customer, items=items, discount=discount, tendered=tendered,
+                        signoff_staff_id=signoff_staff_id)
+    if send_email and invoice.customer_email:
+        send_invoice_email(invoice)
+    return invoice
+
+
+def pos_sales_for(user, *, day=None):
+    """POS sales the user may see; a Sales rep sees only their own. day=None means all dates."""
+    qs = visible_invoices(user).filter(source=Invoice.Source.POS, status__in=[Invoice.Status.SENT, Invoice.Status.CANCELLED])
+    return qs.filter(issue_date=day) if day else qs
 
 
 # ---------------------------------------------------------------------- cancel
@@ -257,7 +304,7 @@ def cancel_invoice(*, by_user, invoice_id, reason) -> Invoice:
     invoice = Invoice.objects.select_for_update().get(pk=invoice_id)
     if invoice.status != Invoice.Status.SENT:
         raise ValidationError("Only issued invoices can be cancelled.")
-    if invoice.paid_amount > 0:
+    if invoice.paid_amount > 0 and invoice.source != Invoice.Source.POS:
         raise ValidationError("This invoice has payments recorded, so it cannot be cancelled.")
     if not reason or not reason.strip():
         raise ValidationError({"reason": "Give a reason for cancelling."})

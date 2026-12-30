@@ -12,7 +12,7 @@ from . import services
 from .models import Customer, Invoice
 from .permissions import CanViewInvoices, InvoiceAccess
 from .serializers import (CancelSerializer, CustomerSerializer, InvoiceSerializer, InvoiceWriteSerializer,
-                          IssueSerializer, PaymentInputSerializer, PaymentSerializer)
+                          IssueSerializer, PaymentInputSerializer, PaymentSerializer, PosSaleSerializer)
 
 
 class ServiceErrorMixin:
@@ -32,7 +32,7 @@ class CustomerViewSet(ServiceErrorMixin, viewsets.ReadOnlyModelViewSet):
     serializer_class = CustomerSerializer
 
     def get_queryset(self):
-        return Customer.objects.filter(is_active=True)
+        return Customer.objects.filter(is_active=True, is_walk_in=False)
 
 
 class InvoiceViewSet(ServiceErrorMixin, viewsets.GenericViewSet, mixins.ListModelMixin, mixins.RetrieveModelMixin):
@@ -41,6 +41,8 @@ class InvoiceViewSet(ServiceErrorMixin, viewsets.GenericViewSet, mixins.ListMode
 
     def get_queryset(self):
         qs = services.visible_invoices(self.request.user)
+        if self.action == "list" and self.request.query_params.get("source") != "all":
+            qs = qs.exclude(source=Invoice.Source.POS)  # till sales live on the POS screen, not in this list
         label = self.request.query_params.get("status")
         return services.filter_by_status(qs, label) if label else qs
 
@@ -107,6 +109,39 @@ class InvoiceViewSet(ServiceErrorMixin, viewsets.GenericViewSet, mixins.ListMode
         if not services.send_invoice_email(invoice):
             raise ValidationError(["The email could not be sent. Check that the invoice is issued and the customer has an email address."])
         return self._out(invoice)
+
+
+class PosSalesView(ServiceErrorMixin, APIView):
+    """GET: POS sales (today by default; ?date=YYYY-MM-DD or ?date=all). POST: ring up a sale."""
+
+    permission_classes = [CanViewInvoices]
+
+    def _serialize(self, request, qs, many=False):
+        from .serializers import InvoiceSerializer as S
+        return S(qs, many=many, context={"request": request}).data
+
+    def get(self, request):
+        raw = request.query_params.get("date", "")
+        if raw == "all":
+            day = None
+        elif raw:
+            try:
+                day = timezone.datetime.strptime(raw, "%Y-%m-%d").date()
+            except ValueError:
+                raise ValidationError({"date": "Use YYYY-MM-DD or 'all'."})
+        else:
+            day = timezone.localdate()
+        return Response(self._serialize(request, services.pos_sales_for(request.user, day=day), many=True))
+
+    def post(self, request):
+        s = PosSaleSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        invoice = services.create_pos_sale(by_user=request.user, items=d["items"], discount=d["discount"],
+                                           customer=d["customer"], tendered=d["amount_tendered"],
+                                           signoff_staff_id=d["signoff_staff_id"], send_email=d["send_email"])
+        fresh = services.visible_invoices(request.user).get(pk=invoice.pk)
+        return Response(self._serialize(request, fresh), status=status.HTTP_201_CREATED)
 
 
 class InvoicingDashboardView(APIView):

@@ -54,10 +54,11 @@ def invoice_email(invoice) -> bool:
         logger.exception("Could not build PDF for %s", invoice.number)
     items = [{"quantity": i.quantity, "name": i.name, "unit_price": kes(i.unit_price), "line_total": kes(i.line_total)}
              for i in InvoiceItem.objects.filter(invoice=invoice)]
-    ctx = {"name": invoice.customer_name, "number": invoice.number, "items": items, "subtotal": kes(invoice.subtotal),
+    receipt = invoice.source == "POS"
+    ctx = {"name": invoice.customer_name, "number": invoice.number, "items": items, "is_receipt": receipt, "subtotal": kes(invoice.subtotal),
            "discount": kes(invoice.discount), "tax": kes(invoice.tax), "total": kes(invoice.total),
            "balance": kes(invoice.balance), "due_date": f"{invoice.due_date:%d %b %Y}", "has_pdf": bool(attachments)}
-    return send_email(kind="invoice", to=[invoice.customer_email], subject=f"Invoice {invoice.number} from {branding()['company_name']}",
+    return send_email(kind="invoice", to=[invoice.customer_email], subject=f"{'Receipt' if receipt else 'Invoice'} {invoice.number} from {branding()['company_name']}",
                       template="invoice", context=ctx, attachments=attachments)
 
 

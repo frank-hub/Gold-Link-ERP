@@ -12,6 +12,7 @@ class Customer(models.Model):
     phone = models.CharField(max_length=30, blank=True)
     address = models.CharField(max_length=255, blank=True)
     is_active = models.BooleanField(default=True)
+    is_walk_in = models.BooleanField(default=False, help_text="The shared record used for POS sales to anyone.")
 
     class Meta:
         ordering = ["name"]
@@ -33,6 +34,11 @@ class Invoice(models.Model):
         SENT = "SENT", "Issued"
         CANCELLED = "CANCELLED", "Cancelled"
 
+    class Source(models.TextChoices):
+        INVOICE = "INVOICE", "Invoice"
+        POS = "POS", "POS sale"
+
+    source = models.CharField(max_length=10, choices=Source.choices, default=Source.INVOICE, db_index=True)
     number = models.CharField(max_length=20, blank=True, db_index=True)  # assigned on issue: INV-2026-0001
     customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="invoices")
     customer_name = models.CharField(max_length=160)    # snapshot: the invoice never changes if the customer does
@@ -106,6 +112,8 @@ class Payment(models.Model):
     received_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL,
                                     related_name="payments_received")
     signed_off_by = models.CharField(max_length=20, blank=True, help_text="Staff number of the person who signed off the cash.")
+    tendered = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True,
+                                   help_text="Cash handed over at the till; change = tendered - amount.")
     note = models.CharField(max_length=255, blank=True)
     received_at = models.DateTimeField(auto_now_add=True)
 

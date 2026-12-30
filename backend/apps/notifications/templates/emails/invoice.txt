@@ -1,6 +1,6 @@
 Dear {{ name }},
 
-Please find invoice {{ number }} from {{ company_name }}{% if has_pdf %} attached as a PDF{% endif %}.
+Please find {% if is_receipt %}your receipt{% else %}invoice{% endif %} {{ number }} from {{ company_name }}{% if has_pdf %} attached as a PDF{% endif %}.
 
 {% for i in items %}  {{ i.quantity }} x {{ i.name }} @ {{ i.unit_price }} = {{ i.line_total }}
 {% endfor %}
@@ -9,8 +9,8 @@ Discount: {{ discount }}
 VAT (16%): {{ tax }}
 Total: {{ total }}
 Balance due: {{ balance }}
-Due date: {{ due_date }}
-{% if payment_instructions %}
+{% if not is_receipt %}Due date: {{ due_date }}
+{% endif %}{% if payment_instructions and not is_receipt %}
 How to pay:
 {{ payment_instructions }}
 {% endif %}
