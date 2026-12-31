@@ -1,0 +1,1 @@
+{% extends "emails/base.html" %}{% block content %}<div style="white-space:normal">{{ body|linebreaksbr }}</div><p style="margin-top:28px;font-size:11px;color:#94a3b8">You are receiving this because you are a customer or contact of {{ company_name }}. <a href="{{ unsubscribe_url }}" style="color:#64748b">Unsubscribe</a></p>{% endblock %}

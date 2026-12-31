@@ -1,0 +1,6 @@
+{{ body }}
+
+--
+{{ company_name }}{% if company_phone %} | {{ company_phone }}{% endif %}
+You are receiving this because you are a customer or contact of {{ company_name }}.
+Unsubscribe: {{ unsubscribe_url }}

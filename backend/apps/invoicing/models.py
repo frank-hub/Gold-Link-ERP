@@ -2,12 +2,21 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class Customer(models.Model):
-    """Minimal customer record so invoices have someone to bill. The CRM module will take this over."""
+    """The one customer list for CRM, invoicing and POS. The CRM module (apps.crm) manages it."""
+
+    class Type(models.TextChoices):
+        BUSINESS = "Business", "Business"
+        INDIVIDUAL = "Individual", "Individual"
 
     name = models.CharField(max_length=160)
+    customer_type = models.CharField(max_length=12, choices=Type.choices, default=Type.BUSINESS)
+    contact_person = models.CharField(max_length=160, blank=True)
+    notes = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
     email = models.EmailField(blank=True)
     phone = models.CharField(max_length=30, blank=True)
     address = models.CharField(max_length=255, blank=True)

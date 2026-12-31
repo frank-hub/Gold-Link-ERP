@@ -49,7 +49,7 @@ def _log(**fields):
         logger.exception("Could not write EmailLog")
 
 
-def send_email(*, kind, to, subject, template, context=None, attachments=None) -> bool:
+def send_email(*, kind, to, subject, template, context=None, attachments=None, headers=None) -> bool:
     """
     template: name under templates/emails/ (needs <name>.txt and <name>.html).
     attachments: list of (filename, bytes, mimetype).
@@ -66,7 +66,8 @@ def send_email(*, kind, to, subject, template, context=None, attachments=None) -
         # plain text must not be HTML-escaped (links contain "&"), the html part must be
         text = get_template(f"emails/{template}.txt").template.render(Context(ctx, autoescape=False))
         html = render_to_string(f"emails/{template}.html", ctx)
-        message = EmailMultiAlternatives(subject, text, getattr(settings, "DEFAULT_FROM_EMAIL", None), recipients)
+        message = EmailMultiAlternatives(subject, text, getattr(settings, "DEFAULT_FROM_EMAIL", None), recipients,
+                                         headers=headers or None)
         reply_to = getattr(settings, "EMAIL_REPLY_TO", "")
         if reply_to:
             message.reply_to = [reply_to]

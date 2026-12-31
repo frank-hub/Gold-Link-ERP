@@ -29,6 +29,12 @@ urlpatterns = [
     # Invoicing module
     path("api/v1/invoicing/", include("apps.invoicing.urls")),
 
+    # CRM module
+    path("api/v1/crm/", include("apps.crm.urls")),
+
+    # Marketing module
+    path("api/v1/marketing/", include("apps.marketing.urls")),
+    
     # API documentation
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(

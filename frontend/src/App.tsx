@@ -1,12 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Menu, ShoppingCart, RotateCcw } from 'lucide-react';
 import type {
-  Customer,
   ErpState,
-  LeadStage,
-  MarketingCampaign,
   ModuleId,
-  SalesLead,
   UserRole,
 } from './types/erp';
 import { INITIAL_ERP_STATE } from './data/seedData';
@@ -23,8 +19,8 @@ import { InventoryWorkspace } from './components/InventoryWorkspace';
 import { InvoicingWorkspace } from './components/InvoicingWorkspace';
 import { HrWorkspace } from './components/HrWorkspace';
 import { MyProfilePanel } from './components/MyProfilePanel';
-import { CrmView } from './components/CrmView';
-import { MarketingView } from './components/MarketingView';
+import { CrmWorkspace } from './components/CrmWorkspace';
+import { MarketingWorkspace } from './components/MarketingWorkspace';
 import { AdminView } from './components/AdminView';
 import { AuthScreens, isResetLink } from './components/AuthScreens';
 
@@ -141,67 +137,6 @@ export default function App() {
     } catch {
       // Ignore
     }
-  };
-
-  const handleAddCustomer = (
-    c: Omit<Customer, 'id' | 'totalSpent' | 'ordersCount' | 'lastInteraction'>
-  ) => {
-    setErpState((prev) => ({
-      ...prev,
-      customers: [
-        {
-          ...c,
-          id: `cust-${Date.now()}`,
-          totalSpent: 0,
-          ordersCount: 0,
-          lastInteraction: new Date().toISOString().slice(0, 10),
-        },
-        ...prev.customers,
-      ],
-    }));
-  };
-
-  const handleAddLead = (l: Omit<SalesLead, 'id' | 'updatedAt'>) => {
-    setErpState((prev) => ({
-      ...prev,
-      leads: [
-        {
-          ...l,
-          id: `lead-${Date.now()}`,
-          updatedAt: new Date().toISOString().slice(0, 10),
-        },
-        ...prev.leads,
-      ],
-    }));
-  };
-
-  const handleUpdateLeadStage = (leadId: string, stage: LeadStage) => {
-    setErpState((prev) => ({
-      ...prev,
-      leads: prev.leads.map((l) =>
-        l.id === leadId
-          ? { ...l, stage, updatedAt: new Date().toISOString().slice(0, 10) }
-          : l
-      ),
-    }));
-  };
-
-  const handleCreateCampaign = (
-    cmp: Omit<MarketingCampaign, 'id' | 'conversionCount' | 'sentCount' | 'launchDate'>
-  ) => {
-    setErpState((prev) => ({
-      ...prev,
-      campaigns: [
-        {
-          ...cmp,
-          id: `cmp-${Date.now()}`,
-          sentCount: cmp.audienceCount,
-          conversionCount: 0,
-          launchDate: new Date().toISOString().slice(0, 10),
-        },
-        ...prev.campaigns,
-      ],
-    }));
   };
 
   const metrics = computeDashboardMetrics(erpState);
@@ -323,22 +258,9 @@ export default function App() {
 
             {activeModule === 'profile' && <MyProfilePanel user={currentUser} />}
 
-            {activeModule === 'crm' && (
-              <CrmView
-                customers={erpState.customers}
-                leads={erpState.leads}
-                onAddCustomer={handleAddCustomer}
-                onAddLead={handleAddLead}
-                onUpdateLeadStage={handleUpdateLeadStage}
-              />
-            )}
+            {activeModule === 'crm' && <CrmWorkspace user={currentUser} />}
 
-            {activeModule === 'marketing' && (
-              <MarketingView
-                campaigns={erpState.campaigns}
-                onCreateCampaign={handleCreateCampaign}
-              />
-            )}
+            {activeModule === 'marketing' && <MarketingWorkspace user={currentUser} />}
 
             {activeModule === 'admin' && (
               // The role can no longer be switched from here: it now comes from the signed-in account.

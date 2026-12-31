@@ -53,6 +53,8 @@ INSTALLED_APPS = [
     "apps.inventory",
     "apps.invoicing",
     "apps.notifications",
+    "apps.crm",
+    "apps.marketing",
 ]
 
 MIDDLEWARE = [
@@ -191,5 +193,16 @@ COMPANY_PHONE = config("COMPANY_PHONE", default="")
 COMPANY_EMAIL = config("COMPANY_EMAIL", default="")
 PAYMENT_INSTRUCTIONS = config("PAYMENT_INSTRUCTIONS", default="")   
 COMPANY_LOGO_PATH = config("COMPANY_LOGO_PATH", default="https://goldlinknetworks.com/build/assets/logo-WQm7QK-V.png")         # e.g. C:/xampp_new/htdocs/GoldLink-ERP/backend/static/logo.png
+
+
+BACKEND_URL = config("BACKEND_URL", default="http://127.0.0.1:8000")  # unsubscribe links in emails
+SMS_MODE = config("SMS_MODE", default="live")
+ONFON_CLIENT_ID = config("ONFON_CLIENT_ID", default="")
+ONFON_API_KEY = config("ONFON_API_KEY", default="")
+ONFON_SENDER_ID = config("ONFON_SENDER_ID", default="")
+ONFON_API_URL = config("ONFON_API_URL", default="https://api.onfonmedia.co.ke/v1/sms/SendBulkSMS")
+SMS_OPT_OUT_TEXT = config("SMS_OPT_OUT_TEXT", default="")  # blank = "To opt out call <COMPANY_PHONE>"
+
+
 
 

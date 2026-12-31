@@ -188,6 +188,7 @@ def issue_invoice(*, by_user, invoice: Invoice, send_email=False) -> Invoice:
     issued = _issue(by_user=by_user, invoice_id=invoice.pk)
     if send_email:
         send_invoice_email(issued)
+        send_invoice_sms(issued)
     return issued
 
 
@@ -208,6 +209,15 @@ def send_invoice_email(invoice: Invoice) -> bool:
     Invoice.objects.filter(pk=invoice.pk).update(emailed_at=now)
     invoice.emailed_at = now
     return True
+
+
+def send_invoice_sms(invoice: Invoice) -> bool:
+    """Texts the customer that the invoice was issued. Best-effort like the email: never raises."""
+    from apps.notifications import notify
+
+    if invoice.status != Invoice.Status.SENT or invoice.source != Invoice.Source.INVOICE:
+        return False
+    return notify.invoice_sms(invoice)
 
 
 # --------------------------------------------------------------------- payment
