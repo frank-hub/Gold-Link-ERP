@@ -34,6 +34,9 @@ urlpatterns = [
 
     # Marketing module
     path("api/v1/marketing/", include("apps.marketing.urls")),
+
+    # Dashboard module
+    path("api/v1/dashboard/", include("apps.dashboard.urls")),
     
     # API documentation
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),

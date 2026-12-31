@@ -6,14 +6,13 @@ import type {
   UserRole,
 } from './types/erp';
 import { INITIAL_ERP_STATE } from './data/seedData';
-import {
-  canAccessModule,
-  computeDashboardMetrics,
-} from './utils/erpLogic';
+import { canAccessModule } from './utils/erpLogic';
 import { useAuth } from './context/AuthContext';
 import { fetchPendingLeaveCount } from './lib/hr';
+import { useDashboardData } from './hooks/useDashboardData';
+import type { TrendDays } from './lib/dashboard';
 import { Sidebar } from './components/Sidebar';
-import { DashboardView } from './components/DashboardView';
+import { DashboardWorkspace } from './components/DashboardWorkspace';
 import { PosWorkspace } from './components/PosWorkspace';
 import { InventoryWorkspace } from './components/InventoryWorkspace';
 import { InvoicingWorkspace } from './components/InvoicingWorkspace';
@@ -85,6 +84,10 @@ export default function App() {
   const [erpState, setErpState] = useState<ErpState>(loadInitialState);
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [trendRange, setTrendRange] = useState<TrendDays>(7);
+  // Real numbers for the dashboard AND the sidebar badges (the server only sends what this role may see)
+  const dashboard = useDashboardData(trendRange, Boolean(currentUser));
+  const reloadDashboard = dashboard.reload;
 
   // The role is whatever the server says it is. Only read after sign-in; the fallback is never used.
   const activeRole: UserRole = currentUser?.role ?? 'Sales Representative';
@@ -125,6 +128,11 @@ export default function App() {
     }
   }, [currentUser, activeModule]);
 
+  // coming back to the dashboard (or the sidebar badges after work elsewhere) shows fresh numbers
+  useEffect(() => {
+    if (currentUser && activeModule === 'dashboard') reloadDashboard();
+  }, [activeModule, currentUser, reloadDashboard]);
+
   const handleSignOut = () => {
     setMobileMenuOpen(false);
     void signOut();
@@ -139,7 +147,6 @@ export default function App() {
     }
   };
 
-  const metrics = computeDashboardMetrics(erpState);
   const currentMeta = MODULE_META[activeModule];
 
   // An emailed set/reset-password link is always shown first, even if someone is signed in
@@ -170,9 +177,9 @@ export default function App() {
         activeRole={activeRole}
         onSelectModule={setActiveModule}
         onSignOut={handleSignOut}
-        lowStockCount={metrics.lowStockProductsCount}
+        lowStockCount={dashboard.data?.inventory ? dashboard.data.inventory.lowStock + dashboard.data.inventory.outOfStock : 0}
         pendingLeavesCount={pendingLeaves}
-        overdueInvoicesCount={metrics.overdueInvoicesCount}
+        overdueInvoicesCount={dashboard.data?.receivables?.overdueCount ?? 0}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
@@ -237,9 +244,11 @@ export default function App() {
             <p className="text-sm text-slate-600">{currentMeta.subtitle}</p>
 
             {activeModule === 'dashboard' && (
-              <DashboardView
-                state={erpState}
+              <DashboardWorkspace
                 activeRole={activeRole}
+                dashboard={dashboard}
+                range={trendRange}
+                onRangeChange={setTrendRange}
                 onNavigate={setActiveModule}
               />
             )}

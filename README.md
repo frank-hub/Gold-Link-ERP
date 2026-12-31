@@ -9,7 +9,10 @@ Internal ERP for Gold Link Networks (Nairobi). A Django REST API with a React si
 | Inventory | `apps.inventory` | Inventory screen | Live |
 | Invoicing | `apps.invoicing` | Invoicing screen | Live |
 | POS | `apps.invoicing` (till sales) | POS screen | Live |
-| CRM, Marketing, Admin screen, Dashboard | not started | sample data | Planned |
+| CRM and Sales Leads | `apps.crm` | CRM screen | Live |
+| Marketing campaigns | `apps.marketing` | Marketing screen | Live (email and SMS) |
+| Dashboard | `apps.dashboard` | Dashboard | Live (role-scoped) |
+| Admin screen | not started | sample data | Planned |
 
 ## Stack
 
@@ -131,7 +134,7 @@ Add `http://localhost:3000` to `CORS_ALLOWED_ORIGINS` on the backend.
 - Payments are cash only for now. A Sales Rep must sign off each payment with their own staff number, and the server rejects a missing or mismatched one. M-Pesa is planned: add it to `Payment.Method` and `PAYMENT_METHODS` in `apps/invoicing/services.py`.
 - Sales Reps see only invoices they created.
 - Only an Admin can cancel, with a reason, and not once a payment exists. Cancelling returns the stock.
-- Customers are dummy records until the CRM module exists.
+- Customers are managed in the CRM. The five dummy customers from `seed_invoicing` can be deactivated once real ones exist.
 
 ## API
 
@@ -179,13 +182,41 @@ Real email goes out through the company mailbox (SMTP). Sending happens in the r
 Setup (settings, `.env`, test command, daily schedule): see `SETTINGS_SNIPPET.md`.
 Credentials live only in `.env`.
 
+## CRM and Sales Leads
+
+- One customer list for Invoicing, POS, CRM and Marketing. Orders, lifetime spend and last interaction are worked out from real issued invoices and till sales.
+- Sales and Admin add and edit customers and leads. Sales Reps see only their own leads; Admin and Management see all. Finance and Marketing read customers only.
+- Customers can be deactivated and reactivated, never deleted. Names are unique ignoring case.
+- A Won lead gets a "Convert to customer" button, which creates the customer and links the lead.
+
+## Marketing campaigns
+
+- Email and SMS (Onfon Media) are live. M-Pesa promos show as "coming soon".
+- Marketing Officer and Admin launch campaigns; Management reads them.
+- Launching freezes the audience (customers with an email, or open leads) and queues one row per address. `python manage.py send_campaign_batches` (schedule every 5 minutes) sends the queue in batches. "Send now" sends one batch of 25.
+- Every email has an unsubscribe link and one-click headers. Opted-out addresses are skipped, including at send time. `BACKEND_URL` must be set so the links work.
+- "Purchases" counts recipients invoiced or sold to at the till within 14 days after their email was sent.
+- Placeholder `{name}` is replaced per recipient.
+
+## SMS (Onfon Media)
+
+- `apps.notifications.sms` is the single place texts are sent from. It never raises, and every attempt is written to `SmsLog` (Django admin > Sms logs).
+- Settings in `.env`: `SMS_MODE` (`live` or `console`), `ONFON_CLIENT_ID`, `ONFON_API_KEY`, `ONFON_SENDER_ID`.
+- Used for: SMS campaigns, invoice issued, overdue reminders, leave decisions, low-stock alerts. Staff numbers come from the HR employee record.
+- Kenyan mobiles only (07xx, 01xx, +254). Opt-outs are marked on the customer record (Stop SMS) and checked at launch and again at send time.
+- Check setup with `python manage.py send_test_sms 0712345678`.
+
+## Dashboard
+
+- One endpoint, `GET /api/v1/dashboard/?days=7|30|90`. The answer depends on the role: sections a role may not see are not in the reply.
+- Admin and Management see everything. Finance sees money, Inventory sees stock, HR sees workforce and leave, Sales Reps see their own work, Marketing sees campaigns.
+- The sidebar badges for low stock and overdue invoices come from the same endpoint.
+
 ## Roadmap
 
-1. Management dashboard on real data, using the HR, inventory and invoicing dashboard endpoints.
-2. M-Pesa payments.
-3. CRM replacing the dummy customers.
-4. Admin screen as a real user-accounts page.
-5. Audit log, attendance reports UI, production email and SMTP, deployment.
+1. M-Pesa payments.
+2. Admin screen as a real user-accounts page.
+3. Audit log, attendance reports UI, production email and SMTP, deployment.
 
 ## Security notes
 
