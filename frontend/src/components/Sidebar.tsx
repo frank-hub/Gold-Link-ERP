@@ -90,10 +90,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       <nav aria-label="ERP Modules" className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-        {/* "My Profile & Leave" is only listed for roles that cannot open the HR tab (it is a tab there) */}
-        {NAV_ITEMS.filter((item) => item.id !== 'profile' || canAccessModule(activeRole, 'profile')).map((item) => {
+        {/* Only the modules this role may open are listed at all (no greyed-out leftovers) */}
+        {NAV_ITEMS.filter((item) => canAccessModule(activeRole, item.id)).map((item) => {
           const Icon = item.icon;
-          const allowed = canAccessModule(activeRole, item.id);
           const isActive = activeModule === item.id;
           const countHint = getCountHint(item.id);
 
@@ -101,35 +100,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               key={item.id}
               type="button"
-              disabled={!allowed}
               onClick={() => {
-                if (allowed) {
-                  onSelectModule(item.id);
-                  onCloseMobile();
-                }
+                onSelectModule(item.id);
+                onCloseMobile();
               }}
               className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#124273] ${
                 isActive
                   ? 'bg-[#124273] text-white'
-                  : allowed
-                  ? 'text-slate-700 hover:bg-slate-100 hover:text-[#0F233A]'
-                  : 'text-slate-400 cursor-not-allowed opacity-60'
+                  : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F233A]'
               }`}
-              title={!allowed ? `Restricted for ${activeRole}` : item.label}
+              title={item.label}
             >
               <span className="flex items-center gap-3 min-w-0">
                 <Icon
                   className={`h-4 w-4 shrink-0 ${
-                    isActive
-                      ? 'text-[#E5AE2C]'
-                      : allowed
-                      ? 'text-[#1594B3]'
-                      : 'text-slate-400'
+                    isActive ? 'text-[#E5AE2C]' : 'text-[#1594B3]'
                   }`}
                 />
                 <span className="truncate">{item.label}</span>
               </span>
-              {countHint !== null && allowed && (
+              {countHint !== null && (
                 <span
                   className={`font-mono-num text-xs font-semibold shrink-0 ${
                     isActive ? 'text-[#F5C756]' : 'text-[#9E6E08]'
